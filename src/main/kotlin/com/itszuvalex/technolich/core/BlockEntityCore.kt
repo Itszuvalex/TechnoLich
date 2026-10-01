@@ -29,6 +29,7 @@ import net.minecraft.world.level.block.entity.BlockEntityTicker
 import net.minecraft.world.level.block.entity.BlockEntityType
 import net.minecraft.world.level.block.state.BlockBehaviour
 import net.minecraft.world.level.block.state.BlockState
+import net.minecraft.world.level.redstone.Orientation
 import net.minecraft.world.level.storage.TagValueInput
 import net.minecraft.world.level.storage.TagValueOutput
 import net.minecraft.world.level.storage.ValueInput
@@ -154,6 +155,15 @@ open class BlockEntityCore(type: BlockEntityType<*>, pos: BlockPos, state: Block
     override fun onRemove(level: ILevel, pos: BlockPos, blockStatePrev: BlockState) =
         fragList.onRemove(level, pos, blockStatePrev)
 
+    override fun onLoad() {
+        super<BlockEntity>.onLoad()
+        level?.let { onLoad(ILevel.of(it), worldPosition) }
+    }
+
+    override fun onLoad(level: ILevel, pos: BlockPos) = fragList.onLoad(level, pos)
+
+    override fun onNeighborChanged(level: ILevel, pos: BlockPos) = fragList.onNeighborChanged(level, pos)
+
     companion object {
         private val LOGGER = LogUtils.getLogger()
         const val FRAG_KEY = "frags"
@@ -168,7 +178,15 @@ abstract class TickableBlockEntityCore(type: BlockEntityType<*>, pos: BlockPos, 
 abstract class EntityBlockCore<T : BlockEntity>(
     properties: BlockBehaviour.Properties,
     protected val typeSupplier: () -> BlockEntityType<T>,
-) : Block(properties), EntityBlock
+) : Block(properties), EntityBlock {
+    /**
+     * Forwards to the block entity's [IBlockEntityBlockEventHandler.onNeighborChanged].
+     */
+    override fun neighborChanged(state: BlockState, level: Level, pos: BlockPos, block: Block, orientation: Orientation?, movedByPiston: Boolean) {
+        super.neighborChanged(state, level, pos, block, orientation, movedByPiston)
+        (level.getBlockEntity(pos) as? IBlockEntityBlockEventHandler)?.onNeighborChanged(ILevel.of(level), pos)
+    }
+}
 
 abstract class TickableEntityBlockCore<T : TickableBlockEntityCore>(
     properties: BlockBehaviour.Properties,
